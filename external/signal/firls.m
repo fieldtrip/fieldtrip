@@ -85,7 +85,19 @@ i2 = 2:2:length(omega);
 % by 2 to compensate.
 cos_ints = [omega; sin((1:N)' * omega)];
 q = [1, 1./(1:N)]' .* (cos_ints * w);
-Q = toeplitz(q(1:M+1)) + hankel(q(1:M+1), q(M+1:end));
+
+% As in the firls function of the MATLAB Signal Processing Toolbox, the matrix Q is
+% not computed if the bands are adjacent and the weights are constant: Q is then
+% (up to rounding) q(1) times the identity matrix, plus q(1) for its first element,
+% and its size (M+1)x(M+1) would be prohibitive for long filters, e.g. in resample.
+% In contrast to the toolbox, the bands also have to span 0 to 1, otherwise Q is not
+% diagonal in this formulation.
+fullband = numel(frequencies)>2 && frequencies(1)==0 && frequencies(end)==1 && ...
+  all(frequencies(3:2:end-1)==frequencies(2:2:end-2));
+need_matrix = ~fullband || any(weight~=weight(1));
+if need_matrix
+  Q = toeplitz(q(1:M+1)) + hankel(q(1:M+1), q(M+1:end));
+end
 
 % The vector b is derived from solving the integral:
 %
@@ -114,6 +126,10 @@ b = [1, 1./(1:M)]' .* ( (kron(cos_ints2, [1, 1]) + cos_ints(1:M+1,:)) * d(:));
 
 % Having computed the components Q and b of the  matrix equation,
 % solve for the filter coefficients.
-a = Q \ b;
+if need_matrix
+  a = Q \ b;
+else
+  a = b ./ (q(1) * [2; ones(M, 1)]);
+end
 coef = [ a(end:-1:2); 2 * a(1); a(2:end) ];
 coef = coef(:)';
