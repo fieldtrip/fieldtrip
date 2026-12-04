@@ -242,6 +242,7 @@ for k = 1:size(powspctrm,1)
         pe = res.params.periodic;
 
         F(k,i).aperiodic_params = numpy2matlabdouble(ap.get_params('fit'));
+        F(k,i).aperiodic_params_labels = dictkeys2matlabcell(ap.indices);
         F(k,i).peak_params      = numpy2matlabdouble(pe.get_params('converted'));
         F(k,i).gaussian_params  = numpy2matlabdouble(pe.get_params('fit'));
         F(k,i).periodic_labels  = dictkeys2matlabcell(pe.indices);
@@ -253,6 +254,8 @@ for k = 1:size(powspctrm,1)
         F(k,i).ap_fit           = numpy2matlabdouble(res.model.get_component('aperiodic', 'log'));
         F(k,i).peak_fit         = numpy2matlabdouble(res.model.get_component('peak',      'log'));
         F(k,i).fit_ok           = true;
+
+        fs = freqs;
       end
 
   end
