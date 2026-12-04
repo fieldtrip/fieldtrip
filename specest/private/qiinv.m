@@ -109,6 +109,7 @@ for ii = 1:nfft
   if f0 <= bp || f0 >= 0.5-bp
     [hk, Qt, R, covb] = folded_basis(Pk, xi, f0, bp);
   else
+    hk = hk0;
     Qt = Qt0;
     R  = R0;
     covb = covb0;
