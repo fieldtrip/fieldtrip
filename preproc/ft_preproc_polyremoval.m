@@ -1,6 +1,6 @@
 function [dat,beta,x] = ft_preproc_polyremoval(dat, order, begsample, endsample, flag)
 
-% FT_PREPROC_POLYREMOVAL removed an Nth order polynomal from the data
+% FT_PREPROC_POLYREMOVAL removes an Nth order polynomial from the data
 %
 % Use as
 %   dat = ft_preproc_polyremoval(dat, order, begsample, endsample, flag)
@@ -14,7 +14,12 @@ function [dat,beta,x] = ft_preproc_polyremoval(dat, order, begsample, endsample,
 %              vectors from the first-order basis vector (and the beta
 %              weights). This is to avoid numerical problems with the
 %              inversion of the covariance when the polynomial is of high
-%              order/number of samples is large.
+%              order/number of samples is large (default = false).
+%
+% With the flag, the time axis is standardised over all samples of the data (not
+% only those from begsample to endsample) before the basis functions are computed.
+% The data with the polynomial removed is the same for both settings of the flag,
+% except for numerical precision, but beta and x are not.
 %
 % If begsample and endsample are not specified, it will use the whole
 % window to estimate the polynomial.
@@ -57,8 +62,8 @@ end
 if nargin<4 || isempty(endsample)
   endsample = size(dat,2);
 end
-if nargin<5 || isempty(order)
-  flag = 0;
+if nargin<5 || isempty(flag)
+  flag = false;
 end
 
 % This does not work on integer data
@@ -97,7 +102,13 @@ end
 nsamples = size(dat,2);
 basis    = (1:nsamples)-1;
 if flag
-  basis = standardise(basis);
+  % standardise the time axis, to avoid numerical problems with high orders
+  basis = basis - mean(basis);
+  sd    = std(basis);
+  if sd>0
+    % the standard deviation is zero for a single sample
+    basis = basis./sd;
+  end
 end
 
 % create a set of basis functions that will be fitted to the data
