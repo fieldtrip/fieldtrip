@@ -176,7 +176,7 @@ for ifreqoi = 1:nfreqoi
   % create wavelet and fft it
   wavelet = complex(vertcat(prezer,tap.*cos(ind),pstzer), vertcat(prezer,tap.*sin(ind),pstzer));
   wltspctrm{ifreqoi} = complex(zeros(1,endnsample));
-  wltspctrm{ifreqoi} = fft(wavelet,[],1)';
+  wltspctrm{ifreqoi} = fft(wavelet,[],1).';
   
   
   %%%% debug plotting
@@ -221,7 +221,7 @@ for ifreqoi = 1:nfreqoi
   
   % compute indices that will be used to extracted the requested fft output
   nsamplefreqoi    = taplen(ifreqoi);
-  reqtimeboiind    = find((timeboi >=  (nsamplefreqoi ./ 2)) & (timeboi < (ndatsample - (nsamplefreqoi ./2))));
+  reqtimeboiind    = find((timeboi >= (nsamplefreqoi ./ 2)) & (timeboi < (ndatsample - (nsamplefreqoi ./2))));
   reqtimeboi       = timeboi(reqtimeboiind);
   
   % compute datspectrum*wavelet, if there are reqtimeboi's that have data
