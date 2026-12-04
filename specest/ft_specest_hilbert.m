@@ -232,8 +232,8 @@ for ifreqoi = 1:nfreqoi
     end
     
     % select output using timeboi and ignore those bins that are part of the edge artifacts (i.e. identically as to specest_mtmconvol)
-    reqtimeboi = setdiff(timeboi,edgeartind);
-    spectrum(:,ifreqoi,reqtimeboi) = dum(:,reqtimeboi+prepad);
+    [reqtimeboi, reqind] = setdiff(timeboi,edgeartind);
+    spectrum(:,ifreqoi,reqind) = dum(:,reqtimeboi+prepad);
   end  
 end
 
