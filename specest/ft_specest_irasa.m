@@ -210,8 +210,8 @@ else
           tmp = tmp./norm(tmp, 'fro');
           tmplambda = 1; % not needed
         case 'dpss'
-          nw = nsmp*(tapsmofrq./fsample);
-          [tmp, tmplambda] = dpss(nsmp_up, nw);
+          nw  = windownsample*(tapsmofrq./fsample);
+          [TMP, tmplambda] = dpss(nsmp_up, nw);
           if isempty(ntaper)
             ntaper = size(tmp,2)-1;
           else
