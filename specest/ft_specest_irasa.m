@@ -383,7 +383,7 @@ if strcmp(output,'fractal')
       pow(:,:,ih)       = upow;
       pow(:,:,ih+nhset) = dpow;
     else
-      % meanetric mean for relocating oscillatory component
+      % geometric mean for relocating oscillatory component
       pow(:,:,ih) = sqrt(upow(:,:).*dpow(:,:));
     end
   end % loop resampling ratios hset
@@ -414,7 +414,7 @@ if strcmp(output,'fractal')
       spectrum = trimmean(pow, 0.1, 3);
     case {'none_mean' 'none_individual'}
       spectrum = permute(pow, [3 1 2]);
-      hset     = [hset 1./hset];
+      %hset     = [hset 1./hset];
   end
 
 
