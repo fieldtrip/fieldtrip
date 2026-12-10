@@ -128,56 +128,53 @@ if (hasgradfile + hascfggrad + hasdatagrad + ...
     haselecfile + hascfgelec + hasdataelec + ...
     hasoptofile + hascfgopto + hasdataopto + ...
     haslayout + iscfgsens + isdatasens) > 1
-  fprintf('Your data and configuration allow for multiple sensor definitions.\n');
-  display = @warning;
-else
-  display = @fprintf;
+  ft_warning('Your data and configuration allow for multiple sensor definitions.\n');
 end
 
 if hasgradfile
-  display('reading gradiometers from file ''%s''\n', cfg.grad);
+  ft_info('reading gradiometers from file ''%s''\n', cfg.grad);
   sens = ft_read_sens(cfg.grad, 'senstype', 'meg');
 elseif hascfggrad
-  display('using gradiometers specified in the configuration\n');
+  ft_info('using gradiometers specified in the configuration\n');
   sens = cfg.grad;
 elseif hasdatagrad
-  display('using gradiometers specified in the data\n');
+  ft_info('using gradiometers specified in the data\n');
   sens = data.grad;
 
 elseif haselecfile
-  display('reading electrodes from file ''%s''\n', cfg.elec);
+  ft_info('reading electrodes from file ''%s''\n', cfg.elec);
   sens = ft_read_sens(cfg.elec, 'senstype', 'eeg');
   % only keep known fields in case of EEG electrodes
   sens = keepfields(sens, {'elecpos', 'elecori', 'chanpos', 'unit', 'coordsys', 'label', 'tra'});
 elseif hascfgelec
-  display('using electrodes specified in the configuration\n');
+  ft_info('using electrodes specified in the configuration\n');
   sens = cfg.elec;
   % only keep known fields in case of EEG electrodes
   sens = keepfields(sens, {'elecpos', 'elecori', 'chanpos', 'unit', 'coordsys', 'label', 'tra'});
 elseif hasdataelec
-  display('using electrodes specified in the data\n');
+  ft_info('using electrodes specified in the data\n');
   sens = data.elec;
   % only keep known fields in case of EEG electrodes
   sens = keepfields(sens, {'elecpos', 'elecori', 'chanpos', 'unit', 'coordsys', 'label', 'tra'});
 
 elseif hasoptofile
-  display('reading optodes from file ''%s''\n', cfg.opto);
+  ft_info('reading optodes from file ''%s''\n', cfg.opto);
   sens = ft_read_sens(cfg.opto, 'senstype', 'nirs');
   % only keep known fields in case of NIRS optodes
   sens = keepfields(sens, {'chanpos', 'label', 'optopos', 'optotype', 'optolabel', 'wavelength', 'tra', 'unit', 'coordsys'});
 elseif hascfgopto
-  display('using optodes specified in the configuration\n');
+  ft_info('using optodes specified in the configuration\n');
   sens = cfg.opto;
   % only keep known fields in case of NIRS optodes
   sens = keepfields(sens, {'chanpos', 'label', 'optopos', 'optotype', 'optolabel', 'wavelength', 'tra', 'unit', 'coordsys'});
 elseif hasdataopto
-  display('using optodes specified in the data\n');
+  ft_info('using optodes specified in the data\n');
   sens = data.opto;
   % only keep known fields in case of NIRS optodes
   sens = keepfields(sens, {'chanpos', 'label', 'optopos', 'optotype', 'optolabel', 'wavelength', 'tra', 'unit', 'coordsys'});
 
 elseif haslayout
-  display('Using the 2-D layout to determine the sensor position\n');
+  ft_info('Using the 2-D layout to determine the sensor position\n');
   lay = ft_prepare_layout(cfg);
 
   % remove the COMNT and SCALE labels
@@ -190,12 +187,12 @@ elseif haslayout
 
 elseif iscfgsens
   % could be a sensor description
-  display('The configuration input might already be a sensor description.\n');
+  ft_info('The configuration input might already be a sensor description.\n');
   sens = cfg;
 
 elseif isdatasens
   % could be a sensor description
-  display('The data input might already be a sensor description.\n');
+  ft_info('The data input might already be a sensor description.\n');
   sens = data;
 
 else

@@ -90,7 +90,7 @@ switch ft_headmodeltype(headmodel)
       inside = inside>0;
     end
 
-  case {'infinite' 'infinite_monopole'}
+  case {'infinite' 'infinite_monopole', 'circularcoil'}
     % an empty headmodel in combination with gradiometers indicates a magnetic dipole
     % in an infinite vacuum, i.e. all dipoles can be considered to be inside
     inside = true(1,size(dippos,1));
