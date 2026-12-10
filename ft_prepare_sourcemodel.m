@@ -219,7 +219,7 @@ end
 
 % the source model can be constructed in a number of ways
 if isempty(cfg.method)
-  if isfield(cfg, 'sourcemodel') && ischar(cfg.sourcemodel)
+  if isfield(cfg, 'sourcemodel') && ~isempty(cfg.sourcemodel) && ischar(cfg.sourcemodel)
     cfg.method = 'basedonfile';
   elseif isfield(cfg, 'xgrid') && ~ischar(cfg.xgrid)
     cfg.method = 'basedongrid'; % regular 3D grid with explicit specification

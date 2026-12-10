@@ -155,7 +155,10 @@ elseif ismeg
   sens.tra     = sens.tra(:,selcoil);
 
   switch ft_headmodeltype(headmodel)
-    case {'infinite' 'infinite_monopole' 'infinite_currentdipole' 'infinite_magneticdipole'}
+    case {'infinite', 'infinite_monopole', 'infinite_currentdipole', 'infinite_magneticdipole'}
+      % nothing to do
+
+    case 'circularcoil'
       % nothing to do
 
     case 'singlesphere'

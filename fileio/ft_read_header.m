@@ -2280,7 +2280,7 @@ switch headerformat
 
     hdr.label = cell(hdr.nChans,1);
     for k = 1:hdr.nChans
-      hdr.label{k} = ['chan',num2str(k,'%0.3d')];
+      hdr.label{k} = sprintf('chan%03d', k);
     end
 
   case 'neurosim_evolution'
