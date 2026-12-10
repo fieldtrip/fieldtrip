@@ -35,6 +35,9 @@ elseif any(strcmpi(data.coordsys, {'ctf', '4d', 'bti', 'eeglab', 'eeglab-hj'}))
   data.coordsys = 'ctf';
 elseif any(strcmpi(data.coordsys, {'dicom', 'scanlps'}))
   data.coordsys = 'dicom';
+elseif contains(data.coordsys, 'neuromag') || contains(data.coordsys, 'elekta') || contains(data.coordsys, 'megin')
+  % this also applies to ElektaNeuromag and Elekta/Neuromag, which are used in BIDS
+  data.coordsys = 'neuromag';
 elseif any(strcmpi(data.coordsys, {'other'}))
   data.coordsys = 'unknown';
 end
