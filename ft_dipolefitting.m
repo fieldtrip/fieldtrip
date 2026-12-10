@@ -224,7 +224,7 @@ if ~isempty(cfg.symmetry)
     ft_error('unrecognized symmetry constraint');
   end
 elseif ~isfield(cfg, 'dipfit') || ~isfield(cfg.dipfit, 'constr')
-  % no symmetry constraints have been specified
+  % ensure that the substructure exists
   cfg.dipfit.constr = [];
 end
 
@@ -236,7 +236,6 @@ end
 if iscomp
   % transform the data into a representation on which the timelocked dipole fit can perform its trick
   data = comp2timelock(cfg, data);
-  
   % default component selection is all components
   if ischar(cfg.component) && strcmp(cfg.component, 'all')
     cfg.component = (1:size(data.avg, 2));
@@ -392,8 +391,7 @@ if strcmp(cfg.gridsearch, 'yes')
     ft_notice('computing the leadfields for the gridsearch on the fly');
     
     % construct the dipole positions on which the source reconstruction will be done
-    tmpcfg           = keepfields(cfg, {'sourcemodel', 'mri', 'headshape', 'symmetry', 'smooth', 'threshold', 'spheremesh', 'inwardshift', 'xgrid' 'ygrid', 'zgrid', 'resolution', 'tight', 'warpmni', 'template', 'showcallinfo', 'trackcallinfo', 'trackusage', 'trackdatainfo', 'trackmeminfo', 'tracktimeinfo', 'checksize'});
-    tmpcfg.headmodel = headmodel;
+    tmpcfg = keepfields(cfg, {'sourcemodel', 'headmodel', 'mri', 'headshape', 'symmetry', 'smooth', 'threshold', 'spheremesh', 'inwardshift', 'xgrid' 'ygrid', 'zgrid', 'resolution', 'tight', 'warpmni', 'template', 'showcallinfo', 'trackcallinfo', 'trackusage', 'trackdatainfo', 'trackmeminfo', 'tracktimeinfo', 'checksize'});
     if ft_senstype(sens, 'eeg')
       tmpcfg.elec = sens;
     elseif ft_senstype(sens, 'meg')
@@ -425,23 +423,34 @@ if strcmp(cfg.gridsearch, 'yes')
     else
       lf = ft_compute_leadfield(sourcemodel.pos(thisindx,:), sens, headmodel, leadfieldopt{:});
     end
-    % the model is V=lf*mom+noise, therefore mom=pinv(lf)*V estimates the
-    % dipole moment this makes the model potential U=lf*pinv(lf)*V and the
-    % model error is norm(V-U) = norm(V-lf*pinv(lf)*V) = norm((eye-lf*pinv(lf))*V)
     if any(isnan(lf(:)))
       % this might happen if one of the dipole locations of the grid is
       % outside the brain compartment
       lf(:) = 0;
     end
+
+    if isfield(cfg.dipfit.constr, 'unitnorm') && cfg.dipfit.constr.unitnorm
+      % Compute a unit-norm minimum norm solution, this can be used for fitting
+      % magnetic dipoles for which the strength is calibrated
+      mom = lsq_unit_norm(lf, Vdata);
+    else
+      % The forward model is V=lf*mom+noise, hence mom=pinv(lf)*V is the minimum norm
+      % solution for the dipole moment. The estimated model potential is therefore
+      % U=lf*pinv(lf)*V and the model error is norm(V-U)=norm(V-lf*pinv(lf)*V) which
+      % can be simplified as norm((eye-lf*pinv(lf))*V)
+      mom = pinv(lf)*Vdata;
+    end
+    dif = Vdata - lf*mom;
+
     switch cfg.model
       case 'regional'
         % sum the error over all latencies
-        sourcemodel.error(thisindx,1) = sum(sum(((eye(nchans)-lf*pinv(lf))*Vdata).^2));
+        sourcemodel.error(thisindx) = sum(dif(:).^2);
       case 'moving'
-        % remember the error for each latency independently
-        sourcemodel.error(thisindx,:) = sum(((eye(nchans)-lf*pinv(lf))*Vdata).^2);
+        % compute the error for each latency
+        sourcemodel.error(thisindx,:) = sum(dif.^2);
       otherwise
-        ft_error('unsupported cfg.model');
+        ft_error('unsupported model');
     end % switch model
   end % looping over the grid
   ft_progress('close');
@@ -457,9 +466,9 @@ if strcmp(cfg.gridsearch, 'yes')
       dip.lf  = sourcemodel.leadfield{indx};            % copy the corresponding leadfield  
       end
       if cfg.numdipoles==1
-        ft_info('found minimum after scanning on grid point [%g %g %g]\n', dip.pos(1), dip.pos(2), dip.pos(3));
+        ft_info('found minimum on grid point [%g %g %g]\n', dip.pos(1), dip.pos(2), dip.pos(3));
       elseif cfg.numdipoles==2
-        ft_info('found minimum after scanning on grid point [%g %g %g; %g %g %g]\n', dip.pos(1,1), dip.pos(1,2), dip.pos(1,3), dip.pos(2,1), dip.pos(2,2), dip.pos(2,3));
+        ft_info('found minimum on grid point [%g %g %g; %g %g %g]\n', dip.pos(1,1), dip.pos(1,2), dip.pos(1,3), dip.pos(2,1), dip.pos(2,2), dip.pos(2,3));
       end
       
     case 'moving'
@@ -473,14 +482,14 @@ if strcmp(cfg.gridsearch, 'yes')
         dip(t).lf  = sourcemodel.leadfield{indx};            % copy the corresponding leadfield
         end
         if cfg.numdipoles==1
-          ft_info('found minimum after scanning for topography %d on grid point [%g %g %g]\n', t, dip(t).pos(1), dip(t).pos(2), dip(t).pos(3));
+          ft_info('found minimum for topography %d on grid point [%g %g %g]\n', t, dip(t).pos(1), dip(t).pos(2), dip(t).pos(3));
         elseif cfg.numdipoles==2
-          ft_info('found minimum after scanning for topography %d on grid point [%g %g %g; %g %g %g]\n', t, dip(t).pos(1,1), dip(t).pos(1,2), dip(t).pos(1,3), dip(t).pos(2,1), dip(t).pos(2,2), dip(t).pos(2,3));
+          ft_info('found minimum for topography %d on grid point [%g %g %g; %g %g %g]\n', t, dip(t).pos(1,1), dip(t).pos(1,2), dip(t).pos(1,3), dip(t).pos(2,1), dip(t).pos(2,2), dip(t).pos(2,3));
         end
       end
       
     otherwise
-      ft_error('unsupported cfg.model');
+      ft_error('unsupported model');
   end % switch model
   
 elseif strcmp(cfg.gridsearch, 'no')
@@ -495,7 +504,7 @@ elseif strcmp(cfg.gridsearch, 'no')
         dip(t) = cfg.dip;
       end
     otherwise
-      ft_error('unsupported cfg.model');
+      ft_error('unsupported model');
   end % switch model
   
 end % if gridsearch yes/no
@@ -573,7 +582,7 @@ if strcmp(cfg.nonlinear, 'no')
     case 'moving'
       success = ones(1,ntime);
     otherwise
-      ft_error('unsupported cfg.model');
+      ft_error('unsupported model');
       
   end % switch model
 end
@@ -618,7 +627,7 @@ switch cfg.model
       end
     end
   otherwise
-    ft_error('unsupported cfg.model');
+    ft_error('unsupported model');
 end % switch model
 
 switch cfg.model
@@ -639,7 +648,7 @@ switch cfg.model
       ft_warning('a moving dipole model in the frequency domain is not supported');
     end
   otherwise
-    ft_error('unsupported cfg.model');
+    ft_error('unsupported model');
 end % switch model
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -680,3 +689,8 @@ ft_postamble previous   data
 ft_postamble provenance source
 ft_postamble history    source
 ft_postamble savevar    source
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% SUBFUNTCION
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+function err = metric

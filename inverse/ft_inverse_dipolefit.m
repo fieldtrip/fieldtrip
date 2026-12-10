@@ -18,7 +18,7 @@ function [estimate] = ft_inverse_dipolefit(sourcemodel, sens, headmodel, dat, va
 %   'optimfun'    = Function to use [fminsearch | fminunc ]
 %   'maxiter'     = Maximum number of function evaluations allowed [ positive integer ]
 %   'constr'      = Structure with constraints
-%   'metric'      = Error measure to be minimised [ rv | var | abs ]
+%   'metric'      = Error measure to be minimized [ rv | var | abs ]
 %   'checkinside' = Boolean flag to check whether dipole is inside source compartment [ 0 | 1 ]
 %   'mleweight'   = weight matrix for maximum likelihood estimation, e.g. inverse noise covariance
 %
@@ -37,6 +37,7 @@ function [estimate] = ft_inverse_dipolefit(sourcemodel, sens, headmodel, dat, va
 %   constr.reduce     = vector, used for symmetric dipole models
 %   constr.expand     = vector, used for symmetric dipole models
 %   constr.sequential = boolean, fit different dipoles to sequential slices of the data
+%   constr.unitnorm   = boolean, fit dipoles with a norm of one
 %
 % The maximum likelihood estimation implements
 %   Lutkenhoner B. "Dipole source localization by means of maximum likelihood
@@ -102,7 +103,7 @@ end
 % get the optional input arguments, or use defaults
 % these are for the optimization function
 display        = ft_getopt(varargin, 'display', 'iter');
-optimfun       = ft_getopt(varargin, 'optimfun'       ); if isa(optimfun, 'char'),  optimfun = str2func(optimfun); end
+optimfun       = ft_getopt(varargin, 'optimfun'       ); 
 maxiter        = ft_getopt(varargin, 'maxiter'        );
 % these are for the error function
 constr         = ft_getopt(varargin, 'constr'         ); % default is not to have constraints
@@ -121,10 +122,12 @@ if isfield(constr, 'mirror')
   % for backward compatibility
   constr.symmetry = true;
 end
+
 constr.symmetry   = ft_getopt(constr, 'symmetry', false);
 constr.fixedori   = ft_getopt(constr, 'fixedori', false);
 constr.rigidbody  = ft_getopt(constr, 'rigidbody', false);
 constr.sequential = ft_getopt(constr, 'sequential', false);
+constr.unitnorm   = ft_getopt(constr, 'unitnorm', false);
 
 if isempty(optimfun)
   % determine whether the MATLAB Optimization toolbox is available and can be used
@@ -133,6 +136,8 @@ if isempty(optimfun)
   else
     optimfun = @fminsearch;
   end
+elseif isa(optimfun, 'char')
+  optimfun = str2func(optimfun);
 end
 
 if isempty(maxiter)
@@ -327,7 +332,7 @@ end
 if ~isempty(mleweight)
   % maximum likelihood estimation using the weigth matrix
   if constr.sequential
-    ft_error('not supported');
+    ft_error('Maximum likelihood dipole fitting is not supported for sequential fitting');
   else
     mom = pinv(lf'*mleweight*lf)*lf'*mleweight*dat;  % Lutkenhoner equation 5
     dif = dat - lf*mom;
@@ -342,7 +347,7 @@ if ~isempty(mleweight)
       num   = dif' * mleweight * dif;
       err   = sum(num(:));
     otherwise
-      ft_error('Unsupported error metric for maximum likelihood dipole fitting');
+      ft_error('Unsupported metric for maximum likelihood dipole fitting');
   end
 else
   % ordinary least squares, this is the same as MLE with mleweight=eye(nchans,nchans)
@@ -362,6 +367,9 @@ else
       framesel = (1:numframe) + numframe*(i-1);  % 1:numframe for the first, (numframe+1):(2*numframe) for the second, ...
       mom(dipsel,framesel) = pinv(lf(:,dipsel))*dat(:,framesel);
     end
+  elseif constr.unitnorm
+    % compute a solution such that ||mom||==1
+    mom = lsq_unit_norm(lf, dat);
   else
     mom = pinv(lf)*dat;
   end
@@ -373,7 +381,7 @@ else
     case 'var' % residual variance
       err = sum(dif(:).^2);
     case 'abs' % absolute difference
-      err = sum(abs(dif));
+      err = sum(abs(dif(:)));
     otherwise
       ft_error('Unsupported error metric for dipole fitting');
   end
