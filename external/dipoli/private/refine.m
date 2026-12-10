@@ -27,8 +27,10 @@ function [posr, trir, texr] = refine(pos, tri, method, varargin)
 % time with the number of triangles. It is mentioned in
 % http://www.cs.rpi.edu/~flaherje/pdf/fea8.pdf, which also contains the original
 % reference.
+%
+% See also REDUCEPATCH
 
-% Copyright (C) 2002-2014, Robert Oostenveld
+% Copyright (C) 2002-2026, Robert Oostenveld
 %
 % This file is part of FieldTrip, see http://www.fieldtriptoolbox.org
 % for the documentation and details.
