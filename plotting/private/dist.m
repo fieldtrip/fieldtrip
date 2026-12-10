@@ -1,6 +1,6 @@
 function [d] = dist(x, y)
 
-% DIST computes the Euclidian distance between the columns of the input matrix or
+% DIST computes the Euclidean distance between the columns of the input matrix or
 % between the rows and columns of two input matrices.
 %
 % This function serves as a drop-in replacement for the dist function in the Neural
