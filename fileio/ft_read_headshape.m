@@ -12,9 +12,9 @@ function [shape] = ft_read_headshape(filename, varargin)
 %
 % If you specify the filename as a cell-array, the following situations are supported:
 %  - a two-element cell-array with the file names for the left and right hemisphere,
-%    e.g., FreeSurfer's {'lh.orig' 'rh.orig'}, or Caret's {'X.L.Y.Z.surf.gii' 'X.R.Y.Z.surf.gii'}
+%    e.g., FreeSurfer's {'lh.orig' 'rh.orig'}, or hcp-workbench {'sub-N.L.Y.Z.surf.gii' 'sub-N.R.Y.Z.surf.gii'}
 %  - a two-element cell-array points to files that represent the coordinates and topology
-%    in separate files, e.g., Caret's {'X.L.Y.Z.coord.gii' 'A.L.B.C.topo.gii'}
+%    in separate files, e.g., old Caret's (predating hcp-workbench) {'X.L.Y.Z.coord.gii' 'A.L.B.C.topo.gii'}
 % By default all information from the two files will be assumed to correspond to the
 % left and right hemispeheres and concatenated. The option 'concatenate' can be set
 % to 'no' to prevent them from being concatenated in a single structure.
@@ -29,6 +29,9 @@ function [shape] = ft_read_headshape(filename, varargin)
 %   'refine'      = number, used for refining Structure Sensor meshes (default = 1)
 %   'jmeshopt'    = cell-array with {'name', 'value'} pairs, options for reading JSON/JMesh files
 %   'meshtype'    = string, which type of mesh to read in case the file contains multiple types, can be 'tri', 'tet' or 'hex'
+%   'shapeparameter' = string, or cell-array of strings, part of filename
+%                   according to hcp-workbench convention of additional
+%                   scalar files to read sub-N.<hemi>.<shapeparameter>.shape.gii
 %
 % Supported input file formats include
 %   'gifti'           see https://www.nitrc.org/projects/gifti/
@@ -101,7 +104,9 @@ image          = ft_getopt(varargin, 'image');               % path to .jpg file
 surface        = ft_getopt(varargin, 'surface');
 refine_        = ft_getopt(varargin, 'refine', 1);           % do not confuse with the private/refine function
 meshtype       = ft_getopt(varargin, 'meshtype');            % tri, tet or hex
-
+shapeparameter = ft_getopt(varargin, 'shapeparameter', {});
+if ~iscell(shapeparameter), shapeparameter = {shapeparameter}; end
+        
 % Check the input, if filename is a cell-array, call FT_READ_HEADSHAPE recursively and combine the outputs.
 % This is used to read the left and right hemisphere of a Freesurfer cortical segmentation.
 if iscell(filename)
@@ -140,7 +145,7 @@ if iscell(filename)
       end
 
       % concatenate any other fields
-      fnames = {'sulc' 'curv' 'area' 'thickness' 'atlasroi'};
+      fnames = cat(2, {'sulc' 'curv' 'area' 'thickness' 'atlasroi'}, shapeparameter);
       for k = 1:numel(fnames)
         if isfield(bnd(1), fnames{k}) && isfield(bnd(2), fnames{k})
           shape.(fnames{k}) = cat(1, bnd.(fnames{k}));
@@ -385,6 +390,11 @@ switch fileformat
       if exist(strrep(tmpfilename, 'sulc', 'curvature'), 'file'),  g = gifti(strrep(tmpfilename, 'sulc', 'curvature')); shape.curv = g.cdata; end
       if exist(strrep(tmpfilename, 'sulc', 'thickness'), 'file'),  g = gifti(strrep(tmpfilename, 'sulc', 'thickness')); shape.thickness = g.cdata; end
       if exist(strrep(tmpfilename, 'sulc', 'atlasroi'),  'file'),  g = gifti(strrep(tmpfilename, 'sulc', 'atlasroi'));  shape.atlasroi  = g.cdata; end
+      if ~isempty(shapeparameter)
+        for i = 1:numel(shapeparameter)
+          if exist(strrep(tmpfilename, 'sulc', shapeparameter{i}),  'file'),  g = gifti(strrep(tmpfilename, 'sulc', shapeparameter{i}));  shape.(shapeparameter{i}) = g.cdata; end
+        end
+      end
     end
 
   case 'caret_spec'

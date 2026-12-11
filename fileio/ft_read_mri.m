@@ -603,7 +603,7 @@ switch dataformat
   case {'nifti', 'nifti_gz', 'freesurfer_mgz', 'freesurfer_mgh'}
     ft_hastoolbox('freesurfer', 1);
     tmp = MRIread(filename);
-    ndims = numel(size(tmp.vol));
+    ndims = numel(tmp.volsize);%numel(size(tmp.vol));
     if ndims==3
       img = permute(tmp.vol, [2 1 3]);
       % FIXME although this is probably correct
