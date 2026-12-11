@@ -29,7 +29,8 @@
 # NOTE: if this script fails, it could be due to a 'too high' freesurfer version.
 # Specifically, if the metric files sulc/curv etc fail to convert, it seems that 
 # "mris_convert -c" leads to unexpected (at least by this script) filenames. If this
-# happens, try it with a lower version of freesurfer, e.g. 6.0 
+# happens, try it with a lower version of freesurfer, e.g. 6.0. UPDATE: JM has anecdotally
+# added a potential fix for higher freesurfer output (tested on 8.0.0). 
 
 # Copyright (C), 2019, Jan-Mathijs Schoffelen
 
@@ -79,6 +80,12 @@ for Hemisphere in L R ; do
   #Convert and volumetrically register white and pial surfaces makign linear and nonlinear copies, add each to the appropriate spec file
   Types="ANATOMICAL@GRAY_WHITE ANATOMICAL@PIAL"
   i=1
+
+  #Higher versions of freesurfer don't create lh.pial, but create lh.pial.T1 (at least JM noticed this in freesurfer 8.0.0
+  FILENAME="$FreeSurferFolder"/surf/"$hemisphere"h.pial
+  if [[ ! -f "$FILENAME" && -f "$FILENAME".T1 ]]; then
+    cp "$FILENAME".T1 "$FILENAME"
+  fi
   for Surface in white pial ; do
     Type=`echo "$Types" | cut -d " " -f $i`
     Secondary=`echo "$Type" | cut -d "@" -f 2`
@@ -109,13 +116,19 @@ for Hemisphere in L R ; do
     wb_command -set-structure "$WBFolder"/"$Subject"."$Hemisphere"."$Surface".native.surf.gii ${Structure} -surface-type SPHERICAL
   done
   wb_command -add-to-spec-file "$WBFolder"/"$Subject".native.wb.spec $Structure "$WBFolder"/"$Subject"."$Hemisphere".sphere.native.surf.gii
-   
+  
   #Add more files to the spec file and convert other FreeSurfer surface data to metric/GIFTI including sulc, curv, and thickness.
   for Map in sulc@sulc@Sulc thickness@thickness@Thickness curv@curvature@Curvature ; do
     fsname=`echo $Map | cut -d "@" -f 1`
     wbname=`echo $Map | cut -d "@" -f 2`
     mapname=`echo $Map | cut -d "@" -f 3`
     mris_convert -c "$FreeSurferFolder"/surf/"$hemisphere"h."$fsname" "$FreeSurferFolder"/surf/"$hemisphere"h.white "$WBFolder"/"$Subject"."$Hemisphere"."$wbname".native.shape.gii
+  
+    #This may be needed for more recent freesurfer versions, because mris_convert prepends lh/rh to the giftis
+    if [[ ! -f "$WBFolder"/"$Subject"."$Hemisphere"."$wbname".native.shape.gii ]]; then
+      OUT2="$WBFolder"/"$Subject"."$Hemisphere"."$wbname".native.shape.gii
+      mv "$WBFolder/"$hemisphere"h.$(basename "$OUT2")" "$OUT2"
+    fi
     wb_command -set-structure "$WBFolder"/"$Subject"."$Hemisphere"."$wbname".native.shape.gii ${Structure}
     wb_command -set-map-names "$WBFolder"/"$Subject"."$Hemisphere"."$wbname".native.shape.gii -map 1 "$Subject"_"$Hemisphere"_"$mapname"
     wb_command -metric-palette "$WBFolder"/"$Subject"."$Hemisphere"."$wbname".native.shape.gii MODE_AUTO_SCALE_PERCENTAGE -pos-percent 2 98 -palette-name Gray_Interp -disp-pos true -disp-neg true -disp-zero true
