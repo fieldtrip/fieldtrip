@@ -602,17 +602,10 @@ switch dataformat
 
   case {'nifti', 'nifti_gz', 'freesurfer_mgz', 'freesurfer_mgh'}
     ft_hastoolbox('freesurfer', 1);
-    tmp = MRIread(filename);
-    ndims = numel(tmp.volsize);%numel(size(tmp.vol));
-    if ndims==3
-      img = permute(tmp.vol, [2 1 3]);
-      % FIXME although this is probably correct
-      % see the help of MRIread, anecdotally columns and rows seem to need a swap
-      % in order to match the transform matrix (alternatively a row switch of the
-      % latter can be done)
-    elseif ndims==4
-      img = permute(tmp.vol, [2 1 3 4]);
-    end
+    % Note: a previous version of code did not specify the permuteflag=false here, 
+    % requiring a post hoc 'un'-permutation of the volume
+    tmp = MRIread(filename,0,0); 
+    img = tmp.vol;
     hdr = rmfield(tmp, 'vol');
     transform = hdr.vox2ras1;
     unit = 'mm';
