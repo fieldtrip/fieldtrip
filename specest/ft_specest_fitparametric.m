@@ -284,7 +284,7 @@ function k = dictkeys2matlabcell(d)
 % python dict -> cell-array with the keys, in order of the values (column index)
 keys = cellfun(@char, cell(py.list(d.keys())), 'UniformOutput', false);
 vals = cellfun(@(x) numpy2matlabdouble(x), cell(py.list(d.values())));
-[~, ix] = sort(vals);
+[dum, ix] = sort(vals);
 k = keys(ix);
 
 function s = dict2struct(d)
