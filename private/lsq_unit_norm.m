@@ -8,7 +8,7 @@ function x = lsq_unit_norm(A, b)
 % this returns x with min ||A*x - b|| subject to ||x|| = 1
 
 [m, n] = size(A);
-[~, nb] = size(b);
+[dum1, nb] = size(b);
 
 if nb>1
   % use recursion to solve it for each column of b
