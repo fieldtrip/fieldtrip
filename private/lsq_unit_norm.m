@@ -31,7 +31,7 @@ xl  = @(l) V * (s .* beta ./ (s.^2 + l));          % x(lambda)
 phi = @(l) sum((s .* beta).^2 ./ (s.^2 + l).^2);   % ||x(lambda)||^2
 
 if r < n && phi(0) <= 1                            % exact fit, pad with null-space vector
-  [~, ~, W] = svd(A);
+  [dum1, dum2, W] = svd(A);
   N = W(:, r+1:end);
   x0 = xl(0);
   x  = x0 + sqrt(1 - x0' * x0) * N(:, 1);
