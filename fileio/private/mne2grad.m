@@ -371,6 +371,19 @@ else
   if kChan ~= (nPlaGrad + nMag +nAxGrad)
     ft_error('Number of MEG channels identified does not match number of channels in grad structure');
   end
+
+  % determine the channel units from the header, this is needed for systems
+  % where ft_chanunit cannot infer them from grad.type (e.g. OPM systems that
+  % only contain magnetometers)
+  [dum, indx] = ismember(grad.label, deblank(orig.ch_names(:)));
+  if all(indx>0)
+    chanunit = repmat({'unknown'}, size(grad.label));
+    chanunit([orig.chs(indx).unit]==112) = {'T'};   % FIFF_UNIT_T
+    chanunit([orig.chs(indx).unit]==201) = {'T/m'}; % FIFF_UNIT_T_M
+    if ~any(strcmp(chanunit, 'unknown'))
+      grad.chanunit = chanunit;
+    end
+  end
   
   % determine the type of acquisition system
   if nAxGrad>0
