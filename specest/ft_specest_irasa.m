@@ -211,7 +211,7 @@ else
           tmplambda = 1; % not needed
         case 'dpss'
           nw  = windownsample*(tapsmofrq./fsample);
-          [TMP, tmplambda] = dpss(nsmp_up, nw);
+          [tmp, tmplambda] = dpss(nsmp_up, nw);
           if isempty(ntaper)
             ntaper = size(tmp,2)-1;
           else
