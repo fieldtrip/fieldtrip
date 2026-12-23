@@ -17,6 +17,10 @@ function [rej_comp, artifact] = ft_icabrowser(cfg, comp)
 %
 % where the input comp structure should be obtained from FT_COMPONENTANALYSIS.
 %
+% The first output is a vector containing the indices of the components
+% selected for rejection. The second output contains the artifact segments
+% marked through the timecourse browser.
+%
 % The configuration must contain:
 %   cfg.layout     = filename of the layout, see FT_PREPARE_LAYOUT
 %
@@ -83,7 +87,7 @@ reject = match_str(comp.label, rejcomp);
 
 % create folder if not exist
 if ~exist(outputfolder, 'dir')
-  mkdir outputfolder;
+  mkdir(outputfolder);
 end
 
 % test config
@@ -147,12 +151,12 @@ else
 end
 
 % preallocate rejected components
-rej_comp = false(size(comp.label,1),1);
+rej_comp = false(numel(comp.label),1);
 rej_comp(reject) = true;
 
 numOfPlots = 4;                            % number of subplots per page
 page = 1;                                  % number of current page
-numOfPages = ceil(size(comp.label, 1)/4);  % maximum number of pages
+numOfPages = ceil(numel(comp.label)/numOfPlots);
 
 % to save time redoing this for each topo
 cfglay              = [];
@@ -240,36 +244,47 @@ drawnow;
 
 trial_for_disp = 1;
 subcomp = cell(4,numOfPlots);
+button = cell(numOfPlots,3);
 while err == 0 % KEEP GOING UNTIL THERE IS AN ERROR
 
+  % Rebuild the displayed page from a clean set of axes and controls.
+  % This prevents plots and callbacks from the previous page from remaining
+  % visible when the last page contains fewer than numOfPlots components.
+  for k = 1:numel(subcomp)
+    if ~isempty(subcomp{k}) && isgraphics(subcomp{k})
+      delete(subcomp{k});
+    end
+    subcomp{k} = [];
+  end
+  for k = 1:numel(button)
+    if ~isempty(button{k}) && isgraphics(button{k})
+      delete(button{k});
+    end
+    button{k} = [];
+  end
+
   for row = 1:numOfPlots % il is the subplot count
+    compNum = (page-1) * numOfPlots + row; % number of current component
+    if compNum > numel(comp.label)
+      break; % the last page can contain fewer than numOfPlots components
+    end
+
     freqlog.Enable = 'off';
     powlog.Enable  = 'off';
-      
-    compNum = (page-1) * numOfPlots + row; % number of current component
+
    
     % ------------------------------------------------
     % PLOT FIRST TRIAL
     % ------------------------------------------------
-    if isempty(subcomp{1,row})
-      subcomp{1,row} = subplot(numOfPlots,4,row*4-3, 'tag', sprintf('data_%s', comp.label{compNum}));
-      xlabel('Time (s)');
-      plot(comp.time{trial_for_disp}, comp.trial{trial_for_disp}(compNum,:));
-      ylabel(comp.label{compNum});
-      if row==1
-        set(gca, 'XaxisLocation', 'top');
-        xlabel(sprintf('trial %d', trial_for_disp));
-      end
-      axis tight;
-    else
-      l = get(subcomp{1,row}, 'children');
-      set(l, 'XData', comp.time{trial_for_disp}, 'YData', comp.trial{trial_for_disp}(compNum,:));
-      set(subcomp{1,row}, 'tag', sprintf('data_%s', comp.label{compNum}));
-      set(get(subcomp{1,row}, 'ylabel'), 'string', comp.label{compNum});
-      if row==1
-        set(get(subcomp{1,row}, 'xlabel'), 'string', sprintf('trial %d', trial_for_disp));
-      end
+    subcomp{1,row} = subplot(numOfPlots,4,row*4-3, 'tag', sprintf('data_%s', comp.label{compNum}));
+    xlabel('Time (s)');
+    plot(comp.time{trial_for_disp}, comp.trial{trial_for_disp}(compNum,:));
+    ylabel(comp.label{compNum});
+    if row==1
+      set(gca, 'XaxisLocation', 'top');
+      xlabel(sprintf('trial %d', trial_for_disp));
     end
+    axis tight;
 
     % ------------------------------------------------
     % PLOT POWER SPECTRUM
@@ -301,17 +316,11 @@ while err == 0 % KEEP GOING UNTIL THERE IS AN ERROR
     % ------------------------------------------------
     % PLOT VARIANCE OVER TIME
     % ------------------------------------------------
-    if isempty(subcomp{3,row})
-      subcomp{3,row} = subplot(numOfPlots,4,row*4-1);
-      plot(comp_time,comp_var(compNum,:),'k.');
-      xlabel('Chunk'); ylabel('Variance');
-      axis tight; set(gca, 'tickdir', 'out');
-      set(gca, 'ButtonDownFcn', @(h,evt)toggle_visual, 'tag', sprintf('var_%s', comp.label{compNum}));
-    else
-      l = get(subcomp{3,row}, 'children');
-      set(l, 'YData', comp_var(compNum,:));
-      set(subcomp{3,row}, 'tag',  sprintf('var_%s', comp.label{compNum}));
-    end
+    subcomp{3,row} = subplot(numOfPlots,4,row*4-1);
+    plot(comp_time,comp_var(compNum,:),'k.');
+    xlabel('Chunk'); ylabel('Variance');
+    axis tight; set(gca, 'tickdir', 'out');
+    set(gca, 'ButtonDownFcn', @(h,evt)toggle_visual, 'tag', sprintf('var_%s', comp.label{compNum}));
 
     % ------------------------------------------------
     % PLOT COMPONENT TOPOGRAPHY
@@ -350,65 +359,56 @@ while err == 0 % KEEP GOING UNTIL THERE IS AN ERROR
     % ------------------------------------------------
     % REJECT COMPONENT BUTTON
     % ------------------------------------------------
-    button{row,2} = uicontrol('Units','normalized', 'Tag', sprintf('rej%d',row), 'Position',[0.75 ypos_button(row) 0.11 0.035],...
-      'Style','checkbox','String','select for rejection','Callback',@(h, evt)rej_callback(row));
+    button{row,2} = uicontrol('Units','normalized','Tag',sprintf('rej%d',compNum),'Position',[0.75 ypos_button(row) 0.11 0.035], ...
+      'Style','checkbox','String','select for rejection','Value',double(rej_comp(compNum)), ...
+      'Callback',@(h, evt)rej_callback(compNum,h));
 
     % ------------------------------------------------
     % SAVE COMPONENT PDF BUTTON
     % ------------------------------------------------
-    button{row,3} = uicontrol('Units','normalized','Position',[0.9 ypos_button(row)+0.05 0.075 0.035],'Style','pushbutton','String','Save PDF','Callback',@(h, evt)sc_cb(1));
+    button{row,3} = uicontrol('Units','normalized','Position',[0.9 ypos_button(row)+0.05 0.075 0.035],'Style','pushbutton','String','Save PDF','Callback',@(h, evt)sc_cb(compNum,row));
     if isempty(outputfolder)
       button{row,3}.Enable = 'off';
     end
 
-    if mod(compNum, numOfPlots)==0 || compNum == numel(comp.label)
-      % ------------------------------------------------
-      % ENABLE/DISABLE NEXT/LAST PAGE BUTTONS
-      % ------------------------------------------------
-      if compNum > 4
-        prev.Enable = 'on';
-        first.Enable = 'on';
-      else
-        prev.Enable = 'off';
-        first.Enable = 'off';
-      end
-
-      if compNum < size(comp.label,1)-3
-        next.Enable = 'on';
-        last.Enable = 'on';
-      else
-        next.Enable = 'off';
-        last.Enable = 'off';
-      end
-
-      if isempty(outputfile)
-        save_it.Enable = 'Off';
-      else
-        save_it.Enable = 'On';
-      end
-      freqlog.Enable = 'on';
-      powlog.Enable  = 'on';
-      quit_it.Enable = 'on';
-      uiwait
-    end
   end % for
+
+  % Update navigation only after the complete current page has been drawn.
+  % Waiting outside the row loop also makes partial final pages behave like
+  % full pages: every navigation action starts a fresh page render.
+  if page > 1
+    first.Enable = 'on';
+    prev.Enable  = 'on';
+  else
+    first.Enable = 'off';
+    prev.Enable  = 'off';
+  end
+  if page < numOfPages
+    next.Enable = 'on';
+    last.Enable = 'on';
+  else
+    next.Enable = 'off';
+    last.Enable = 'off';
+  end
+  if isempty(outputfile)
+    save_it.Enable = 'off';
+  else
+    save_it.Enable = 'on';
+  end
+  freqlog.Enable = 'on';
+  powlog.Enable  = 'on';
+  quit_it.Enable = 'on';
+  uiwait;
 end % while
 rej_comp = find(rej_comp);
 
 % ------------------------------------------------
 % DEFINE NESTED CALLBACK FUNCTIONS
 % ------------------------------------------------
-  function rej_callback(k)
-    rejk = findobj('Tag', sprintf('rej%d',k));
-    if (rej_comp(compNum+k-4) == 0)
-      %set(rejk,'Backgroundcolor',[0.5 0 0]);
-      %set(rejk,'String', 'Reject');
-      rej_comp(compNum+k-4) = true;
-    else
-      %set(rejk,'Backgroundcolor',[0 0.5 0]);
-      %set(rejk,'String', 'Keep');
-      rej_comp(compNum+k-4) = false;
-    end
+  function rej_callback(component_index, h)
+    % Store the checkbox's state directly, rather than toggling an index
+    % derived from the last row on the page.
+    rej_comp(component_index) = logical(get(h, 'Value'));
   end
 
   function toggle_visual()
@@ -436,10 +436,12 @@ rej_comp = find(rej_comp);
 
       if ~isempty(iy)
         trial_for_disp = trialinfo(iy);
-        for k = 1:4
-          p = get(subcomp{1, k}, 'children');
-          set(p, 'XData', comp.time{trial_for_disp}, 'YData', comp.trial{trial_for_disp}(compNum-row+k, :));
-        end
+      for k = 1:numOfPlots
+        component_index = (page-1)*numOfPlots + k;
+        if component_index > numel(comp.label) || isempty(subcomp{1,k}) || ~isgraphics(subcomp{1,k}), continue; end
+        p = get(subcomp{1,k}, 'children');
+        set(p, 'XData', comp.time{trial_for_disp}, 'YData', comp.trial{trial_for_disp}(component_index,:));
+      end
         set(get(subcomp{1,1}, 'xlabel'), 'string', sprintf('trial %d', trial_for_disp));
       end
     end
@@ -474,24 +476,39 @@ rej_comp = find(rej_comp);
   end
 
 % save to figure
-  function sc_cb(whichcomp)
-    h = figure;
-    set(h,'Position',[200 200 1000 300]);
-    set(h,'Units','inches');
-    screenposition = get(h,'Position');
-    set(h, 'PaperPosition',[0 0 screenposition(3:4)],'PaperSize',screenposition(3:4));
-    new = copyobj(subcomp{1}{whichcomp},h);
-    set(new,'Position',[.05 .1 0.25 0.85]);
-    new = copyobj(subcomp{2}{whichcomp},h);
-    set(new,'Position',[.35 .1 0.25 0.85]);
-    set(new,'LineWidth',2);
-    new = copyobj(subcomp{3}{whichcomp},h); set(new,'Position',[.55 .05 0.5 0.95]);
+  function sc_cb(component_number, plot_index)
+    source_axes = subcomp(1:3, plot_index);
+    for k = 1:numel(source_axes)
+      if isempty(source_axes{k}) || ~isgraphics(source_axes{k}, 'axes')
+        error('ft_icabrowser:InvalidPDFSource', ...
+          'Cannot export component %d: one or more source axes are unavailable.', component_number);
+      end
+    end
 
-    % save under the correct comp nr
-    compnrs = compNum-3:compNum;
-    print(h,'-dpdf',sprintf('%s/%s_comp%d.pdf', outputfolder, prefix, compnrs(whichcomp)));
-    fprintf('saved pdf to %s/%s_comp%d.pdf\n', outputfolder, prefix, compnrs(whichcomp));
-    close(h)
+    h = figure('Visible', 'off', 'Color', 'white', 'InvertHardcopy', 'off');
+    cleanup = onCleanup(@() delete(h)); % also closes the figure on error
+    set(h, 'Position', [200 200 1000 300]);
+    set(h, 'Units', 'inches');
+    screenposition = get(h, 'Position');
+    set(h, 'PaperUnits', 'inches', ...
+      'PaperPosition', [0 0 screenposition(3:4)], ...
+      'PaperSize', screenposition(3:4));
+
+    % Keep the established three-panel PDF layout (time course, spectrum,
+    % and variance), copying the axes themselves and all their children.
+    positions = [0.08 0.18 0.23 0.70; 0.40 0.18 0.23 0.70; 0.74 0.18 0.23 0.70];
+    for k = 1:numel(source_axes)
+      new = copyobj(source_axes{k}, h);
+      set(new, 'Units', 'normalized', 'Position', positions(k,:), 'Color', 'white', 'XColor', 'black', 'YColor', 'black', 'ZColor', 'black');
+      if k == 2
+        set(new, 'LineWidth', 2);
+      end
+    end
+    drawnow;
+
+    pdf_file = fullfile(outputfolder, sprintf('%s_comp%d.pdf', prefix, component_number));
+    print(h, '-dpdf', pdf_file);
+    fprintf('saved pdf to %s\n', pdf_file);
   end
 
 % gui
